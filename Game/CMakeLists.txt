@@ -10,6 +10,20 @@ pkg_check_modules(RAYLIB REQUIRED IMPORTED_TARGET raylib)
 
 add_executable(GestureVerse3D
     src/main.cpp
+    src/GraphicsSettings.cpp
+    src/TextureUtils.cpp
+    src/Terrain.cpp
+    src/EnvironmentAssets.cpp
+    src/Player.cpp
+    src/PlayerCharacter.cpp
+    src/Weapon.cpp
+    src/ProjectileSystem.cpp
+    src/ThirdPersonCamera.cpp
+    src/Renderer.cpp
+)
+
+target_include_directories(GestureVerse3D PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
 
 target_link_libraries(GestureVerse3D PRIVATE PkgConfig::RAYLIB)
