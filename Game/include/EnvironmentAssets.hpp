@@ -64,6 +64,8 @@ class EnvironmentSystem {
 
   void ResolvePlayerCollision(PlayerState &player, float playerRadius,
                               float playerHalfHeight) const;
+  void ResolveCylinderCollision(Vector3 &pos, float radius,
+                                float height) const;
 
   bool Raycast(Vector3 start, Vector3 end, float radius, Vector3 &outHitPos,
                Vector3 &outHitNormal) const;

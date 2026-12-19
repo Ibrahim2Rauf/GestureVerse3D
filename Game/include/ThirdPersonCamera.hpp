@@ -14,6 +14,11 @@ struct ThirdPersonCameraState {
   float shakeTimer{0.0f};
   float shakeIntensity{0.0f};
   float shakePhase{0.0f};
+  float adsBlend{0.0f};
+  float adsDistance{2.65f};
+  float adsShoulderOffset{0.58f};
+  float adsFov{31.0f};
+  float adsTransitionSpeed{12.0f};
 };
 
 ThirdPersonCameraState CreateThirdPersonCamera(const PlayerState &player,

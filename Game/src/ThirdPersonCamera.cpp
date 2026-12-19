@@ -28,7 +28,7 @@ float SmoothStep01(float edge0, float edge1, float x) {
   return t * t * (3.0f - 2.0f * t);
 }
 
-}  // namespace
+} // namespace
 
 ThirdPersonCameraState CreateThirdPersonCamera(const PlayerState &player,
                                                Camera3D &outCamera) {
@@ -63,14 +63,21 @@ void TriggerCameraShake(ThirdPersonCameraState &camState, float intensity,
 void UpdateThirdPersonCamera(ThirdPersonCameraState &camState, Camera3D &camera,
                              const PlayerState &player, float dt) {
   const bool windowFocused = IsWindowFocused();
-  const float wheelMove = windowFocused ? GetMouseWheelMove() : 0.0f;
+  const float wheelMove =
+      (windowFocused && !player.isAiming) ? GetMouseWheelMove() : 0.0f;
   if (wheelMove != 0.0f) {
     camState.targetDistance =
         Clamp(camState.targetDistance - wheelMove * kCameraZoomStep,
               kCameraMinDistance, kCameraMaxDistance);
   }
   const float zoomFactor = 1.0f - std::exp(-kCameraZoomSmoothness * dt);
-  camState.distance += (camState.targetDistance - camState.distance) * zoomFactor;
+  camState.distance +=
+      (camState.targetDistance - camState.distance) * zoomFactor;
+
+  const float adsTarget = player.isAiming ? 1.0f : 0.0f;
+  const float adsFactor =
+      (dt > 0.0f) ? (1.0f - std::exp(-camState.adsTransitionSpeed * dt)) : 1.0f;
+  camState.adsBlend += (adsTarget - camState.adsBlend) * adsFactor;
 
   Vector2 mouseDelta = {0.0f, 0.0f};
   if (dt > 0.0f && windowFocused && IsCursorHidden()) {
@@ -89,11 +96,13 @@ void UpdateThirdPersonCamera(ThirdPersonCameraState &camState, Camera3D &camera,
   if (mouseMoved) {
     camState.yaw =
         WrapAnglePi(camState.yaw - mouseDelta.x * kCameraMouseSensitivity);
-    camState.pitch = Clamp(camState.pitch + mouseDelta.y * kCameraMouseSensitivity,
-                           kCameraMinPitch, kCameraMaxPitch);
+    camState.pitch =
+        Clamp(camState.pitch + mouseDelta.y * kCameraMouseSensitivity,
+              kCameraMinPitch, kCameraMaxPitch);
     camState.autoAlignCooldown = kCameraAutoAlignDelay;
   } else {
-    camState.autoAlignCooldown = std::fmax(0.0f, camState.autoAlignCooldown - dt);
+    camState.autoAlignCooldown =
+        std::fmax(0.0f, camState.autoAlignCooldown - dt);
     const float speedSq = player.velocity.x * player.velocity.x +
                           player.velocity.z * player.velocity.z;
     if (camState.autoAlignCooldown <= 0.0f && speedSq > 0.05f) {
@@ -110,20 +119,32 @@ void UpdateThirdPersonCamera(ThirdPersonCameraState &camState, Camera3D &camera,
   const float camRightX = -std::cos(camState.yaw);
   const float camRightZ = std::sin(camState.yaw);
   const float slideDrop = player.isSliding ? -0.44f : 0.0f;
+  const float shoulderOff =
+      kCameraShoulderOffset +
+      (camState.adsShoulderOffset - kCameraShoulderOffset) * camState.adsBlend;
+  const float targetHOff =
+      kCameraTargetHeightOffset +
+      (0.86f - kCameraTargetHeightOffset) * camState.adsBlend;
   const Vector3 targetFollowPos = {
-      player.position.x + camRightX * kCameraShoulderOffset,
-      player.position.y + kCameraTargetHeightOffset + slideDrop,
-      player.position.z + camRightZ * kCameraShoulderOffset,
+      player.position.x + camRightX * shoulderOff,
+      player.position.y + targetHOff + slideDrop,
+      player.position.z + camRightZ * shoulderOff,
   };
-  const float followFactor = 1.0f - std::exp(-kCameraFollowSmoothness * dt);
+  const float followSpeed = kCameraFollowSmoothness + camState.adsBlend * 8.0f;
+  const float followFactor =
+      (dt > 0.0f) ? (1.0f - std::exp(-followSpeed * dt)) : 1.0f;
   camState.followPos =
       Vector3Lerp(camState.followPos, targetFollowPos, followFactor);
 
-  const float horizontalDist = camState.distance * std::cos(camState.pitch);
+  const float effDist =
+      camState.distance +
+      (camState.adsDistance - camState.distance) * camState.adsBlend;
+  const float effCamHeight =
+      kCameraHeight + (0.38f - kCameraHeight) * camState.adsBlend;
+  const float horizontalDist = effDist * std::cos(camState.pitch);
   const float heightBias =
-      kCameraHeight * SmoothStep01(-0.35f, 0.15f, camState.pitch);
-  const float verticalOffset =
-      heightBias + camState.distance * std::sin(camState.pitch);
+      effCamHeight * SmoothStep01(-0.35f, 0.15f, camState.pitch);
+  const float verticalOffset = heightBias + effDist * std::sin(camState.pitch);
 
   Vector3 desiredPos = {
       camState.followPos.x - std::sin(camState.yaw) * horizontalDist,
@@ -131,7 +152,10 @@ void UpdateThirdPersonCamera(ThirdPersonCameraState &camState, Camera3D &camera,
       camState.followPos.z - std::cos(camState.yaw) * horizontalDist,
   };
 
-  // Prevent camera from clipping under terrain while still letting player look up at the sky
+  camera.fovy = 45.0f + (camState.adsFov - 45.0f) * camState.adsBlend;
+
+  // Prevent camera from clipping under terrain while still letting player look
+  // up at the sky
   const float minCamY =
       GetValleyTerrainHeight(desiredPos.x, desiredPos.z) + 0.45f;
   const float terrainLift = std::fmax(0.0f, minCamY - desiredPos.y);

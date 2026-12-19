@@ -1,5 +1,8 @@
 #pragma once
 
+#include <functional>
+#include <vector>
+
 #include "EnvironmentAssets.hpp"
 #include "GraphicsSettings.hpp"
 #include "Player.hpp"
@@ -7,6 +10,7 @@
 #include "ProjectileSystem.hpp"
 #include "Terrain.hpp"
 #include "Weapon.hpp"
+#include "XenoraPredator.hpp"
 #include "raylib.h"
 
 class Renderer {
@@ -20,7 +24,11 @@ class Renderer {
                    bool debugMode = false,
                    const PlayerCharacter *character = nullptr,
                    const PrimaryWeapon *weapon = nullptr,
-                   const ProjectileSystem *projectiles = nullptr);
+                   const ProjectileSystem *projectiles = nullptr,
+                   const XenoraPredator *predator = nullptr,
+                   const std::vector<XenoraPredator> *enemies = nullptr,
+                   const std::function<void()> &extra3D = nullptr,
+                   const std::function<void()> &extra2D = nullptr);
 
   Shader GetSceneShader() const { return sceneShader_; }
   Shader GetTerrainShader() const { return terrainShader_; }

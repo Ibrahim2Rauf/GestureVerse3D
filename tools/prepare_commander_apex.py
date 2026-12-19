@@ -27,6 +27,7 @@ ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 CAND_BASE = r"C:\Users\LENOVO\.gemini\antigravity\brain\90536dac-4706-47c9-98a1-a125b97d7cac\scratch\candidates"
 CAND_LOCO = r"C:\Users\LENOVO\.gemini\antigravity\brain\90536dac-4706-47c9-98a1-a125b97d7cac\scratch\loco_cands"
 CAND_RIFLE = r"C:\Users\LENOVO\.gemini\antigravity\brain\90536dac-4706-47c9-98a1-a125b97d7cac\scratch\rifle_anims"
+CAND_SWORD = r"C:\Users\LENOVO\.gemini\antigravity\brain\90536dac-4706-47c9-98a1-a125b97d7cac\scratch\sword_anims"
 OUT_DIR = os.path.join(ROOT_DIR, "assets", "models", "character")
 os.makedirs(OUT_DIR, exist_ok=True)
 OUT_GLB = os.path.join(OUT_DIR, "commander_apex.glb")
@@ -70,14 +71,30 @@ FINGER_BASES = ["Index", "Middle", "Ring", "Pinky"]
 
 # (out_name, lower_path, upper_path, step, frame_win, is_cyclic, ground_calibrate, upper_pitch_deg)
 CLIPS = [
-    ("Idle",  os.path.join(CAND_BASE, "Breathing_Idle.fbx"),               os.path.join(CAND_RIFLE, "Rifle_Idle_5.fbx"),      2, None,     True,  True,  0.0),
-    ("Walk",  os.path.join(CAND_LOCO, "Walking_16.fbx"),                   os.path.join(CAND_RIFLE, "Walk_With_Rifle_3.fbx"), 1, None,     True,  True,  0.0),
-    ("Run",   os.path.join(CAND_LOCO, "Sprint.fbx"),                       os.path.join(CAND_RIFLE, "Rifle_Run.fbx"),         1, None,     True,  True,  4.0),
-    ("Jump",  os.path.join(CAND_BASE, "Jump.fbx"),                         os.path.join(CAND_RIFLE, "Rifle_Run.fbx"),         1, (20, 35), False, False, 0.0),
-    ("Fall",  os.path.join(CAND_BASE, "Falling_Idle.fbx"),                 os.path.join(CAND_RIFLE, "Rifle_Idle_5.fbx"),      1, None,     True,  False, 6.0),
-    ("Land",  os.path.join(CAND_LOCO, "Fall_A_Land_To_Standing_Idle_01.fbx"), os.path.join(CAND_RIFLE, "Rifle_Idle_5.fbx"),   1, (4, 22),  False, True,  10.0),
-    ("Slide", os.path.join(CAND_RIFLE, "Running_Slide.fbx"),               os.path.join(CAND_RIFLE, "Rifle_Idle_5.fbx"),      1, (8, 32),  False, True,  -8.0),
+    ("Idle",    os.path.join(CAND_BASE, "Breathing_Idle.fbx"),               os.path.join(CAND_RIFLE, "Rifle_Idle_5.fbx"),      2, None,     True,  True,   0.0),
+    ("Walk",    os.path.join(CAND_LOCO, "Walking_16.fbx"),                   os.path.join(CAND_RIFLE, "Walk_With_Rifle_3.fbx"), 1, None,     True,  True,   0.0),
+    ("Run",     os.path.join(CAND_LOCO, "Sprint.fbx"),                       os.path.join(CAND_RIFLE, "Rifle_Run.fbx"),         1, None,     True,  True,   4.0),
+    ("Jump",    os.path.join(CAND_BASE, "Jump.fbx"),                         os.path.join(CAND_RIFLE, "Rifle_Run.fbx"),         1, (20, 35), False, False,  0.0),
+    ("Fall",    os.path.join(CAND_BASE, "Falling_Idle.fbx"),                 os.path.join(CAND_RIFLE, "Rifle_Idle_5.fbx"),      1, None,     True,  False,  6.0),
+    ("Land",    os.path.join(CAND_LOCO, "Fall_A_Land_To_Standing_Idle_01.fbx"), os.path.join(CAND_RIFLE, "Rifle_Idle_5.fbx"),   1, (4, 22),  False, True,  10.0),
+    ("Slide",   os.path.join(CAND_RIFLE, "Running_Slide.fbx"),               os.path.join(CAND_RIFLE, "Rifle_Idle_5.fbx"),      1, (8, 32),  False, True,  -8.0),
+    ("AimIdle",   os.path.join(CAND_BASE, "Breathing_Idle.fbx"),               os.path.join(CAND_RIFLE, "Rifle_Aiming_Idle.fbx"), 4, (1, 73),  True,  True,   0.0),
+    ("AimWalk",   os.path.join(CAND_LOCO, "Walking_16.fbx"),                   os.path.join(CAND_RIFLE, "Rifle_Aiming_Idle.fbx"), 1, None,     True,  True,   0.0),
+    ("Recoil",     os.path.join(CAND_BASE, "Breathing_Idle.fbx"),               os.path.join(CAND_RIFLE, "Rifle_Aiming_Idle.fbx"), 4, (1, 17),  False, True,  -7.5),
+    ("HipRecoil",  os.path.join(CAND_BASE, "Breathing_Idle.fbx"),               os.path.join(CAND_RIFLE, "Rifle_Aiming_Idle.fbx"), 4, (1, 17),  False, True, -15.0),
+    ("SwordIdle",  os.path.join(CAND_BASE, "Breathing_Idle.fbx"),               os.path.join(CAND_SWORD, "Sword_And_Shield_Idle.fbx"), 2, None, True, True, 0.0),
+    ("SwordWalk",  os.path.join(CAND_LOCO, "Walking_16.fbx"),                   os.path.join(CAND_SWORD, "Sword_And_Shield_Walk.fbx"), 1, None, True, True, 0.0),
+    ("SwordRun",   os.path.join(CAND_LOCO, "Sprint.fbx"),                       os.path.join(CAND_SWORD, "Run_With_Sword.fbx"),        1, None, True, True, 4.0),
+    ("SwordLight",    os.path.join(CAND_BASE, "Breathing_Idle.fbx"),               os.path.join(CAND_SWORD, "Sword_And_Shield_Slash_3.fbx"), 1, (4, 34), False, True, 0.0),
+    ("SwordLight2",   os.path.join(CAND_BASE, "Breathing_Idle.fbx"),               os.path.join(CAND_SWORD, "Stable_Sword_Outward_Slash.fbx"), 2, (8, 86), False, True, 0.0),
+    ("SwordHeavy",    os.path.join(CAND_BASE, "Breathing_Idle.fbx"),               os.path.join(CAND_SWORD, "Sword_And_Shield_Attack_2.fbx"), 1, (6, 52), False, True, 0.0),
+    ("SwordUltimate", os.path.join(CAND_SWORD, "Great_Sword_High_Spin_Attack.fbx"), os.path.join(CAND_SWORD, "Great_Sword_High_Spin_Attack.fbx"), 3, (1, 130), False, True, 0.0),
 ]
+
+SWORD_UPPER_RIGHT = {
+    "mixamorig:Spine2", "mixamorig:Neck", "mixamorig:Head",
+    "mixamorig:RightShoulder", "mixamorig:RightArm", "mixamorig:RightForeArm", "mixamorig:RightHand",
+}
 
 
 def restyle_vanguard_texture(body_obj):
@@ -480,11 +497,13 @@ def main():
 
             # Compose lower + upper pose with smooth Spine1 waist transition
             rots = dict(low_rots)
+            is_sword_clip = out_name.startswith("Sword")
+            upper_set = SWORD_UPPER_RIGHT if is_sword_clip else UPPER_FULL
             for bname in UPPER_HALF:
                 if bname in rots and bname in up_rots:
-                    # Preserve lower-body Spine yaw/lean + blend half toward rifle ready upper pose
+                    # Preserve lower-body Spine yaw/lean + blend half toward ready upper pose
                     rots[bname] = rots[bname].slerp(pitch_q @ up_rots[bname], 0.55)
-            for bname in UPPER_FULL:
+            for bname in upper_set:
                 if bname in up_rots:
                     rots[bname] = (pitch_q @ up_rots[bname]) if abs(up_pitch_deg) > 0.1 else up_rots[bname]
 
@@ -542,8 +561,20 @@ def main():
                         pb.rotation_quaternion = basis.to_quaternion()
                 bpy.context.view_layer.update()
 
-            # Solve exact two-hand foregrip IK + finger wrap, then keyframe ALL bones!
-            ik_errs.append(apply_left_arm_foregrip_ik(tgt_arm, tgt_rest_w))
+            # Solve exact two-hand foregrip IK for rifle clips, or clean right-hand hilt grip for sword clips
+            if out_name.startswith("Sword"):
+                for seg, ang_r in [(1, 0.85), (2, 0.98), (3, 0.72)]:
+                    for fb in FINGER_BASES:
+                        r_pb = tgt_arm.pose.bones.get(f"mixamorig:RightHand{fb}{seg}")
+                        if r_pb:
+                            r_pb.rotation_quaternion = Quaternion((1.0, 0.0, 0.0), ang_r)
+                r_th1 = tgt_arm.pose.bones.get("mixamorig:RightHandThumb1")
+                if r_th1:
+                    r_th1.rotation_quaternion = Quaternion((0.0, 0.0, 1.0), -0.45) @ Quaternion((1.0, 0.0, 0.0), 0.38)
+                bpy.context.view_layer.update()
+                ik_errs.append(0.0)
+            else:
+                ik_errs.append(apply_left_arm_foregrip_ik(tgt_arm, tgt_rest_w))
             for pb in tgt_arm.pose.bones:
                 pb.keyframe_insert(data_path="rotation_quaternion", frame=out_f)
 

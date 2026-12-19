@@ -11,14 +11,25 @@ enum class CharacterAnimState {
   Fall = 4,
   Land = 5,
   Slide = 6,
-  Count = 7
+  AimIdle = 7,
+  AimWalk = 8,
+  Recoil = 9,
+  HipRecoil = 10,
+  SwordIdle = 11,
+  SwordWalk = 12,
+  SwordRun = 13,
+  SwordLight = 14,
+  SwordHeavy = 15,
+  SwordLight2 = 16,
+  SwordUltimate = 17,
+  Count = 18
 };
 
 struct PlayerCharacter {
   Model model{};
   ModelAnimation *animations{nullptr};
   int animCount{0};
-  int clipIndex[static_cast<int>(CharacterAnimState::Count)]{-1, -1, -1, -1, -1, -1, -1};
+  int clipIndex[static_cast<int>(CharacterAnimState::Count)]{-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
 
   CharacterAnimState currentState{CharacterAnimState::Idle};
   CharacterAnimState prevState{CharacterAnimState::Idle};
@@ -31,6 +42,9 @@ struct PlayerCharacter {
   float blendFactor{1.0f};
   float blendDuration{0.16f};
   float landTimer{0.0f};
+  float recoilPulse{0.0f};
+  float hipFireTimer{0.0f};
+  bool lastRecoilWasAiming{false};
   bool wasGrounded{true};
   bool loaded{false};
   int rightHandBoneIndex{-1};
@@ -40,6 +54,8 @@ struct PlayerCharacter {
   void Unload();
 
   void UpdateAnimation(const PlayerState &player, float dt);
+  void TriggerRecoilPulse(bool isAiming);
+  void ApplyCurrentPose();
   void SetPose(CharacterAnimState state, float frame);
   void Draw(const PlayerState &player, Shader shader, bool shadowPass) const;
 

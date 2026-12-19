@@ -9,10 +9,12 @@
 namespace {
 
 constexpr float kPlayerMoveSpeed = 2.45f;
+constexpr float kPlayerAimMoveSpeed = 1.85f;
 constexpr float kPlayerSprintSpeed = 7.60f;
 constexpr float kPlayerAcceleration = 16.0f;
 constexpr float kPlayerDeceleration = 14.0f;
 constexpr float kPlayerTurnSpeed = 10.0f;
+constexpr float kPlayerAimTurnSpeed = 18.0f;
 constexpr float kPlayerGroundY = 1.0f;
 constexpr float kPlayerJumpSpeed = 7.5f;
 constexpr float kGravity = 20.0f;
@@ -32,6 +34,7 @@ PlayerState CreateDefaultPlayer() {
       PI,
       PI,
       true,
+      false,
       false,
       false,
       0.0f,
@@ -89,6 +92,7 @@ void UpdatePlayerMovementWithInput(PlayerState &player, float cameraYaw,
 
   if (player.isSliding) {
     player.isSprinting = false;
+    player.isAiming = false;
     player.slideTimer = std::max(0.0f, player.slideTimer - dt);
 
     // Subtle directional curve control with A/D during the slide
@@ -130,14 +134,20 @@ void UpdatePlayerMovementWithInput(PlayerState &player, float cameraYaw,
       player.isSprinting = hasInput && input.sprint;
     }
   } else {
-    player.isSprinting = hasInput && input.sprint;
+    player.isSprinting = hasInput && input.sprint && !player.isMeleeAttacking;
+    // Right-click hold enters ADS only when Energy Rifle is equipped and not sprinting
+    player.isAiming = (player.equippedWeapon == EquippedWeapon::Rifle) &&
+                      input.aimHeld && !player.isSprinting;
     const float moveSpeed =
-        player.isSprinting ? kPlayerSprintSpeed : kPlayerMoveSpeed;
+        player.isSprinting ? kPlayerSprintSpeed
+                           : (player.isAiming ? kPlayerAimMoveSpeed : kPlayerMoveSpeed);
 
     if (hasInput) {
       targetVelocity.x = inputDir.x * moveSpeed;
       targetVelocity.z = inputDir.z * moveSpeed;
-      player.targetYaw = std::atan2(inputDir.x, inputDir.z);
+      player.targetYaw = player.isAiming ? cameraYaw : std::atan2(inputDir.x, inputDir.z);
+    } else if (player.isAiming) {
+      player.targetYaw = cameraYaw;
     }
 
     // Smooth acceleration and deceleration on the XZ plane
@@ -197,12 +207,13 @@ void UpdatePlayerMovementWithInput(PlayerState &player, float cameraYaw,
     }
   }
 
-  // Smooth rotation toward movement direction
+  // Smooth rotation toward movement or aiming direction
+  const float activeTurnSpeed = player.isAiming ? kPlayerAimTurnSpeed : kPlayerTurnSpeed;
   const float angleDiff = WrapAnglePi(player.targetYaw - player.yaw);
   if (std::fabs(angleDiff) < 0.001f) {
     player.yaw = player.targetYaw;
   } else {
-    const float turnFactor = 1.0f - std::exp(-kPlayerTurnSpeed * dt);
+    const float turnFactor = 1.0f - std::exp(-activeTurnSpeed * dt);
     player.yaw = WrapAnglePi(player.yaw + angleDiff * turnFactor);
   }
 }
@@ -214,6 +225,7 @@ void UpdatePlayerMovement(PlayerState &player, float cameraYaw, float dt) {
   if (IsKeyDown(KEY_D)) input.right += 1.0f;
   if (IsKeyDown(KEY_A)) input.right -= 1.0f;
   input.sprint = IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_RIGHT_SHIFT);
+  input.aimHeld = IsWindowFocused() && IsCursorHidden() && IsMouseButtonDown(MOUSE_BUTTON_RIGHT);
   input.jumpPressed = IsKeyPressed(KEY_SPACE);
   input.slidePressed = IsKeyPressed(KEY_LEFT_CONTROL);
   input.slideHeld = IsKeyDown(KEY_LEFT_CONTROL);

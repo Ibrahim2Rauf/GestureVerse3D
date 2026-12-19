@@ -1,5 +1,7 @@
 #include "Renderer.hpp"
 
+#include <algorithm>
+#include <cmath>
 #include <filesystem>
 
 #include "raymath.h"
@@ -413,7 +415,11 @@ void Renderer::RenderFrame(const Camera3D &camera, const TerrainSystem &terrain,
                            Vector3 obstaclePosition, bool debugMode,
                            const PlayerCharacter *character,
                            const PrimaryWeapon *weapon,
-                           const ProjectileSystem *projectiles) {
+                           const ProjectileSystem *projectiles,
+                           const XenoraPredator *predator,
+                           const std::vector<XenoraPredator> *enemies,
+                           const std::function<void()> &extra3D,
+                           const std::function<void()> &extra2D) {
   SetShaderValue(sceneShader_, sceneLocs_.viewPos, &camera.position,
                  SHADER_UNIFORM_VEC3);
   SetShaderValue(terrainShader_, terrainLocs_.viewPos, &camera.position,
@@ -489,11 +495,21 @@ void Renderer::RenderFrame(const Camera3D &camera, const TerrainSystem &terrain,
     if (projectiles != nullptr) {
       projectiles->DrawTargets(shadowDepthShader_, true);
     }
+    if (enemies != nullptr) {
+      for (const XenoraPredator &en : *enemies) {
+        if (en.IsLoaded()) en.Draw(shadowDepthShader_, true);
+      }
+    } else if (predator != nullptr && predator->IsLoaded()) {
+      predator->Draw(shadowDepthShader_, true);
+    }
     if (debugMode) {
       DrawCube(obstaclePosition, 2.0f, 2.0f, 2.0f, WHITE);
     }
     EndShaderMode();
-    EndMode3D();
+    if (extra3D) {
+    extra3D();
+  }
+  EndMode3D();
     EndTextureMode();
     rlSetClipPlanes(0.05, 4000.0);
 
@@ -570,12 +586,32 @@ void Renderer::RenderFrame(const Camera3D &camera, const TerrainSystem &terrain,
     }
     DrawPlayerSolid(player, BLUE);
   }
+  if (player.isShieldActive) {
+    const Vector3 shieldCenter = {player.position.x, player.position.y + 1.0f, player.position.z};
+    DrawSphere(shieldCenter, 1.15f, Color{40, 215, 255, 55});
+    DrawSphereWires(shieldCenter, 1.18f, 12, 16, Color{120, 245, 255, 160});
+  }
   if (projectiles != nullptr) {
     if (sceneUseNormalMapLoc_ != -1) {
       const int useNorm = 0;
       SetShaderValue(sceneShader_, sceneUseNormalMapLoc_, &useNorm, SHADER_UNIFORM_INT);
     }
     projectiles->DrawTargets(sceneShader_, false);
+  }
+  if (enemies != nullptr) {
+    if (sceneUseNormalMapLoc_ != -1) {
+      const int useNorm = 1;
+      SetShaderValue(sceneShader_, sceneUseNormalMapLoc_, &useNorm, SHADER_UNIFORM_INT);
+    }
+    for (const XenoraPredator &en : *enemies) {
+      if (en.IsLoaded()) en.Draw(sceneShader_, false);
+    }
+  } else if (predator != nullptr && predator->IsLoaded()) {
+    if (sceneUseNormalMapLoc_ != -1) {
+      const int useNorm = 1;
+      SetShaderValue(sceneShader_, sceneUseNormalMapLoc_, &useNorm, SHADER_UNIFORM_INT);
+    }
+    predator->Draw(sceneShader_, false);
   }
   if (debugMode) {
     if (sceneUseNormalMapLoc_ != -1) {
@@ -601,6 +637,9 @@ void Renderer::RenderFrame(const Camera3D &camera, const TerrainSystem &terrain,
     DrawCubeWires(obstaclePosition, 2.004f, 2.004f, 2.004f, BLACK);
   }
 
+  if (extra3D) {
+    extra3D();
+  }
   EndMode3D();
 
   // 4. Composite post-processing pass onto backbuffer, then draw crisp HUD
@@ -621,11 +660,102 @@ void Renderer::RenderFrame(const Camera3D &camera, const TerrainSystem &terrain,
   }
 
   // Clean unobtrusive HUD in normal view; full debug telemetry & test cube toggled with F3
+  const int scrW = GetScreenWidth();
+  const int scrH = GetScreenHeight();
+
+  // Player damage edge vignette flash
+  if (player.damageFlashTimer > 0.0f) {
+    const float alpha = std::clamp(player.damageFlashTimer / 0.45f, 0.0f, 1.0f);
+    const unsigned char aEdge = static_cast<unsigned char>(135.0f * alpha);
+    const Color dmgCol = {220, 35, 45, aEdge};
+    DrawRectangleGradientV(0, 0, scrW, 64, dmgCol, Color{220, 35, 45, 0});
+    DrawRectangleGradientV(0, scrH - 64, scrW, 64, Color{220, 35, 45, 0}, dmgCol);
+    DrawRectangleGradientH(0, 0, 56, scrH, dmgCol, Color{220, 35, 45, 0});
+    DrawRectangleGradientH(scrW - 56, 0, 56, scrH, Color{220, 35, 45, 0}, dmgCol);
+  }
+
   if (projectiles != nullptr) {
-    projectiles->DrawCrosshair(GetScreenWidth(), GetScreenHeight());
+    projectiles->DrawDamageNumbers(camera);
+    if (!player.isDead) {
+      const float adsBlend = (weapon != nullptr) ? weapon->adsBlend : 0.0f;
+      projectiles->DrawCrosshair(scrW, scrH, adsBlend);
+    }
   }
   DrawText("XENORA-7  |  FORGOTTEN VALLEY", 21, 19, 17, Color{10, 12, 22, 170});
   DrawText("XENORA-7  |  FORGOTTEN VALLEY", 20, 18, 17, Color{216, 224, 242, 225});
+
+  // Top-left sci-fi player armor/health bar
+  {
+    const float hpFrac = std::clamp(player.health / std::max(1.0f, player.maxHealth), 0.0f, 1.0f);
+    const int barX = 20;
+    const int barY = 44;
+    const int barW = 210;
+    const int barH = 12;
+    DrawRectangle(barX - 1, barY - 1, barW + 2, barH + 2, Color{10, 14, 24, 190});
+    DrawRectangleLines(barX - 1, barY - 1, barW + 2, barH + 2, Color{95, 190, 235, 160});
+    const Color hpCol = (hpFrac > 0.5f)
+                            ? Color{65, 220, 255, 230}
+                            : ((hpFrac > 0.25f) ? Color{250, 190, 60, 235} : Color{240, 65, 75, 240});
+    DrawRectangle(barX, barY, static_cast<int>(barW * hpFrac), barH, hpCol);
+    DrawText(TextFormat("APEX ARMOR  %d / %d",
+                        static_cast<int>(std::ceil(player.health)),
+                        static_cast<int>(player.maxHealth)),
+             barX, barY + 16, 13, Color{205, 226, 248, 220});
+  }
+
+  // Top-center active enemy encounter bar (picks closest alerted/damaged enemy)
+  const XenoraPredator *hudEnemy = predator;
+  if (enemies != nullptr && !enemies->empty()) {
+    float bestDist = 1e9f;
+    for (const XenoraPredator &en : *enemies) {
+      if (!en.IsLoaded()) continue;
+      const float d = Vector3Distance(player.position, en.GetPosition());
+      const bool cand = (en.IsAlive() && (en.IsAlerted() || d < 34.0f ||
+                                          en.GetHealth() < en.GetMaxHealth())) ||
+                        (en.GetDeathBannerTimer() > 0.0f);
+      if (cand && d < bestDist) {
+        bestDist = d;
+        hudEnemy = &en;
+      }
+    }
+  }
+  if (hudEnemy != nullptr && hudEnemy->IsLoaded()) {
+    const float dist = Vector3Distance(player.position, hudEnemy->GetPosition());
+    const bool showEnemyHud =
+        (hudEnemy->IsAlive() && (hudEnemy->IsAlerted() || dist < 34.0f ||
+                                 hudEnemy->GetHealth() < hudEnemy->GetMaxHealth())) ||
+        (hudEnemy->GetDeathBannerTimer() > 0.0f);
+    if (showEnemyHud) {
+      const int eBarW = 280;
+      const int eBarH = 11;
+      const int eBarX = (scrW - eBarW) / 2;
+      const int eBarY = 42;
+      const float eFrac =
+          std::clamp(hudEnemy->GetHealth() / std::max(1.0f, hudEnemy->GetMaxHealth()), 0.0f, 1.0f);
+      const char *statusLabel = "STALKING";
+      Color statusCol = {140, 205, 245, 235};
+      if (!hudEnemy->IsAlive()) {
+        statusLabel = "ELIMINATED";
+        statusCol = {110, 240, 185, 245};
+      } else if (hudEnemy->GetAIState() == PredatorAIState::Alert) {
+        statusLabel = "ALERT!";
+        statusCol = {255, 195, 75, 255};
+      } else if (hudEnemy->GetAIState() == PredatorAIState::Chase ||
+                 hudEnemy->GetAIState() == PredatorAIState::Attack) {
+        statusLabel = "HOSTILE";
+        statusCol = {255, 85, 95, 255};
+      } else if (hudEnemy->GetAIState() == PredatorAIState::Investigate) {
+        statusLabel = "SEARCHING";
+        statusCol = {245, 210, 105, 240};
+      }
+      DrawText(hudEnemy->GetEnemyTypeName(), eBarX, eBarY - 19, 15, Color{230, 236, 250, 235});
+      DrawText(statusLabel, eBarX + eBarW - MeasureText(statusLabel, 14), eBarY - 18, 14, statusCol);
+      DrawRectangle(eBarX - 1, eBarY - 1, eBarW + 2, eBarH + 2, Color{12, 12, 20, 200});
+      DrawRectangleLines(eBarX - 1, eBarY - 1, eBarW + 2, eBarH + 2, Color{220, 95, 110, 175});
+      DrawRectangle(eBarX, eBarY, static_cast<int>(eBarW * eFrac), eBarH,
+                    hudEnemy->IsAlive() ? Color{235, 68, 86, 235} : Color{70, 165, 130, 210});
+    }
+  }
 
   if (debugMode) {
     const char *animStateName =
@@ -633,23 +763,70 @@ void Renderer::RenderFrame(const Camera3D &camera, const TerrainSystem &terrain,
     const int bolts = (projectiles != nullptr) ? projectiles->GetActiveBoltCount() : 0;
     const int hits = (projectiles != nullptr) ? projectiles->GetTotalHits() : 0;
     const int tgts = (projectiles != nullptr) ? projectiles->GetActiveTargetCount() : 0;
-    DrawText("GESTUREVERSE 3D - DEBUG MODE (F3)", 20, 44, 18, Color{120, 210, 255, 245});
+    const float rec = (weapon != nullptr) ? weapon->recoilOffset : 0.0f;
+    const char *predState =
+        (predator != nullptr && predator->IsLoaded()) ? predator->GetAIStateName() : "None";
+    const int predHp =
+        (predator != nullptr && predator->IsLoaded()) ? static_cast<int>(predator->GetHealth()) : 0;
+    DrawText("GESTUREVERSE 3D - DEBUG MODE (F3)", 20, 78, 18, Color{120, 210, 255, 245});
     DrawText(TextFormat(
-                 "Anim: %s | Grounded: %s | Sprint: %s | VelY: %.2f | Bolts: %d | Hits: %d | Targets: %d/5 | Props: %d",
+                 "Anim: %s | ADS: %s | Recoil: %.3f | Bolts: %d | Hits: %d | Targets: %d/5 | Predator: %s (%d HP) | FOV: %.1f",
                  animStateName,
-                 player.isGrounded ? "YES" : "NO",
-                 player.isSprinting ? "ON" : "OFF", player.velocity.y,
+                 player.isAiming ? "ON" : "OFF",
+                 rec,
                  bolts, hits, tgts,
-                 environment.GetTotalInstances()),
-             20, 70, 15, Color{220, 232, 248, 240});
+                 predState, predHp,
+                 camera.fovy),
+             20, 102, 15, Color{220, 232, 248, 240});
   }
 
-  DrawText(
-      "WASD: Move | Shift: Sprint | Left Ctrl: Slide | Space: Jump | LMB: Fire | R: Reset Targets | F3: Debug",
-      21, 619, 14, Color{8, 10, 18, 180});
-  DrawText(
-      "WASD: Move | Shift: Sprint | Left Ctrl: Slide | Space: Jump | LMB: Fire | R: Reset Targets | F3: Debug",
-      20, 618, 14, Color{225, 230, 244, 210});
+  if (player.isDead) {
+    DrawRectangle(0, scrH / 2 - 58, scrW, 116, Color{8, 10, 18, 205});
+    const char *deadTitle = "CRITICAL ARMOR FAILURE";
+    const char *deadSub = "Press [R] or [ENTER] to redeploy";
+    DrawText(deadTitle, (scrW - MeasureText(deadTitle, 30)) / 2, scrH / 2 - 32, 30,
+             Color{255, 85, 95, 255});
+    DrawText(deadSub, (scrW - MeasureText(deadSub, 18)) / 2, scrH / 2 + 12, 18,
+             Color{225, 232, 246, 235});
+  }
 
+  const char *footerText =
+      (player.equippedWeapon == EquippedWeapon::Sword)
+          ? "WASD: Move | Shift: Sprint | Ctrl: Slide | Space: Jump | LMB: Light | RMB: Heavy | 1/2/Q: Weapon | Tab: Loadout | F3: Debug"
+          : "WASD: Move | Shift: Sprint | Ctrl: Slide | Space: Jump | RMB: Aim | LMB: Fire | 1/2/Q: Weapon | Tab: Loadout | F3: Debug";
+  DrawText(footerText, 21, scrH - 29, 13, Color{8, 10, 18, 180});
+  DrawText(footerText, 20, scrH - 30, 13, Color{225, 230, 244, 210});
+
+  // Bottom-right active weapon & ultimate badge
+  {
+    const bool isSword = (player.equippedWeapon == EquippedWeapon::Sword);
+    const char *wLabel = isSword ? "[2] ENERGY SWORD" : "[1] ENERGY RIFLE";
+    const int wW = MeasureText(wLabel, 15);
+    const int bx = scrW - wW - 36;
+    const int by = scrH - 58;
+    DrawRectangle(bx - 10, by - 6, wW + 20, 26, Color{10, 14, 24, 190});
+    DrawRectangleLines(bx - 10, by - 6, wW + 20, 26,
+                       isSword ? Color{80, 235, 255, 210} : Color{110, 195, 240, 175});
+    DrawText(wLabel, bx, by, 15, Color{220, 245, 255, 245});
+
+    if (isSword) {
+      const bool ultReady = (player.ultimateCooldown <= 0.0f);
+      const char *uLabel =
+          ultReady ? "[F] FLAME ULTIMATE: READY"
+                   : TextFormat("[F] ULTIMATE: %.1fs", player.ultimateCooldown);
+      const int uW = MeasureText(uLabel, 13);
+      const int ux = scrW - uW - 36;
+      const int uy = by - 28;
+      DrawRectangle(ux - 8, uy - 4, uW + 16, 22, Color{18, 12, 10, 190});
+      DrawRectangleLines(ux - 8, uy - 4, uW + 16, 22,
+                         ultReady ? Color{255, 145, 45, 230} : Color{130, 95, 75, 160});
+      DrawText(uLabel, ux, uy, 13,
+               ultReady ? Color{255, 195, 85, 250} : Color{185, 165, 145, 200});
+    }
+  }
+
+  if (extra2D) {
+    extra2D();
+  }
   EndDrawing();
 }

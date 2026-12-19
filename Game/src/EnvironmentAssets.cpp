@@ -454,6 +454,29 @@ void EnvironmentSystem::DrawDepth(Shader shadowInstancedShader) const {
   UnloadMaterial(depthMat);
 }
 
+void EnvironmentSystem::ResolveCylinderCollision(Vector3 &pos, float radius,
+                                                 float height) const {
+  const float bottom = pos.y;
+  const float top = pos.y + height;
+  for (const EnvCollider &col : colliders_) {
+    if (top < col.minY || bottom >= col.maxY - 0.15f) continue;
+    const float dx = pos.x - col.center.x;
+    const float dz = pos.z - col.center.z;
+    const float minDist = col.radius + radius;
+    const float distSq = dx * dx + dz * dz;
+    if (distSq < minDist * minDist) {
+      const float dist = std::sqrt(distSq);
+      if (dist > 0.0001f) {
+        const float push = (minDist - dist) / dist;
+        pos.x += dx * push;
+        pos.z += dz * push;
+      } else {
+        pos.z += minDist;
+      }
+    }
+  }
+}
+
 void EnvironmentSystem::ResolvePlayerCollision(PlayerState &player,
                                                float playerRadius,
                                                float playerHalfHeight) const {

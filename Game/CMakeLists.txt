@@ -18,8 +18,14 @@ add_executable(GestureVerse3D
     src/PlayerCharacter.cpp
     src/Weapon.cpp
     src/ProjectileSystem.cpp
+    src/XenoraPredator.cpp
+    src/AudioSystem.cpp
+    src/LoadoutScreen.cpp
     src/ThirdPersonCamera.cpp
     src/Renderer.cpp
+    src/GestureReceiver.cpp
+    src/CampaignSystem.cpp
+    src/SurvivorSystem.cpp
 )
 
 target_include_directories(GestureVerse3D PRIVATE
@@ -27,3 +33,6 @@ target_include_directories(GestureVerse3D PRIVATE
 )
 
 target_link_libraries(GestureVerse3D PRIVATE PkgConfig::RAYLIB)
+if(WIN32)
+    target_link_libraries(GestureVerse3D PRIVATE ws2_32)
+endif()
